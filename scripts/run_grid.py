@@ -74,6 +74,11 @@ def main():
     sfx = "_smoke" if sm else ""
     if sm:  # smoke runs stay local: never push to, or resume from, the Hugging Face Hub
         os.environ["HF_PUSH"], os.environ["HF_TOKEN"], os.environ["HF_REPO"] = "0", "", ""
+    elif os.environ.get("HF_PUSH") == "1" and os.environ.get("HF_TOKEN"):
+        print(f"Hugging Face backup: ON -> {os.environ.get('HF_REPO')}", flush=True)
+    else:
+        print("Hugging Face backup: OFF -- this Colab account has no HF_TOKEN secret (or Notebook access is off). "
+              "Checkpoints still save to Drive.", flush=True)
     snap = {f: (ROOT / f).read_text() if (ROOT / f).exists() else None
             for f in ("results/results.jsonl", "results/export.jsonl")}
 

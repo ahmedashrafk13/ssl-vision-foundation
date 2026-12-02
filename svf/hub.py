@@ -44,16 +44,24 @@ def save_checkpoint(state, path, push=True, keep_remote_as=None):
     except OSError:  # some FUSE mounts refuse rename-over-existing; fall back to delete + rename
         path.unlink(missing_ok=True)
         os.rename(tmp, path)
-    if push and os.environ.get("HF_PUSH") == "1":  # opt-in: a slow upload must never stall training
-        api, repo = _api()
-        if api:
-            remote = keep_remote_as or path.as_posix().split("checkpoints/", 1)[-1]
-            try:
-                api.upload_file(path_or_fileobj=str(path), path_in_repo=f"checkpoints/{remote}", repo_id=repo,
-                                commit_message=f"checkpoint {remote}")
-                print(f"[hub] pushed {remote} -> {repo}")
-            except Exception as e:  # never kill a training run over an upload
-                print(f"[hub] upload failed ({e}); local copy kept at {path}")
+    if push:
+        flag = os.environ.get("HF_PUSH")  # opt-in: a slow upload must never stall training
+        if flag != "1":
+            if flag is None:  # unset = the notebook found no HF_TOKEN secret ("0" = deliberately off, e.g. smoke)
+                print(f"[hub] backup OFF (no HF_TOKEN secret in this session): {path.name} saved to Drive only",
+                      flush=True)
+            return path
+        remote = keep_remote_as or path.as_posix().split("checkpoints/", 1)[-1]
+        try:  # never kill a training run over the Hub (bad/expired token, network, rate limit)
+            api, repo = _api()
+            if not api:
+                print(f"[hub] backup OFF (HF_TOKEN or HF_REPO empty): {path.name} saved locally only", flush=True)
+                return path
+            api.upload_file(path_or_fileobj=str(path), path_in_repo=f"checkpoints/{remote}", repo_id=repo,
+                            commit_message=f"checkpoint {remote}")
+            print(f"[hub] pushed {remote} -> {repo}", flush=True)
+        except Exception as e:
+            print(f"[hub] upload FAILED ({type(e).__name__}: {e}); local copy kept at {path}", flush=True)
     return path
 
 
