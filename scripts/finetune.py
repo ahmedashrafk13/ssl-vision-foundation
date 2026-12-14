@@ -5,7 +5,7 @@
   python scripts/finetune.py --task det --mode full  --backbone sup_resnet50 --label-frac 0.1
 All results are appended to results/results.jsonl for the comparison plots.
 """
-import argparse, time
+import argparse, os, time
 from pathlib import Path
 import torch
 import torch.nn as nn
@@ -166,7 +166,7 @@ def main():
             break
     best_ck = torch.load(f"checkpoints/finetune/{tag}.pt", map_location="cpu", weights_only=False)
     save_checkpoint(best_ck, f"checkpoints/finetune/{tag}.pt")  # push the best checkpoint once at the end
-    log_result("results/results.jsonl", {"tag": tag, **{k: v for k, v in vars(a).items() if k != "data"},
+    log_result(os.environ.get("SVF_RESULTS", "results/results.jsonl"), {"tag": tag, **{k: v for k, v in vars(a).items() if k != "data"},
                                          "source": src, **{k: v for k, v in best.items() if not isinstance(v, (list, dict))}})
     resume.unlink(missing_ok=True)
 

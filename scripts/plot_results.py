@@ -7,7 +7,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 R = Path("results")
-rows = [json.loads(l) for l in (R / "results.jsonl").read_text().splitlines() if l.strip()]
+# results.jsonl plus one results.s<i>.jsonl per Colab account when the grid is sharded; a tag that appears
+# twice (a run repeated after a crash) counts once, latest row wins
+rows = list({r["tag"]: r for f in sorted(R.glob("results*.jsonl"))
+             for r in (json.loads(l) for l in f.read_text().splitlines() if l.strip())}.values())
 KEY = {"cls": "top1", "seg": "dice_fg", "det": "mAP"}
 NAME = {"cls": "CIFAR-10 top-1", "seg": "MVTec defect Dice", "det": "NEU-DET mAP@[.5:.95]"}
 
