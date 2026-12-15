@@ -16,6 +16,8 @@ from collections import deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from svf.results import load_results  # noqa: E402
 PY = sys.executable
 IMG = 96
 LOGS = ROOT / "logs" / "grid"  # on Colab logs/ is a symlink into Drive, so these survive a disconnect
@@ -25,14 +27,9 @@ SMOKE_STAGE_TIMEOUT = 20 * 60  # seconds
 
 
 def done_tags():
-    """Finished fine-tunes across every account: results.jsonl plus each shard's results.s<i>.jsonl."""
-    tags = set()
-    for p in (ROOT / "results").glob("results*.jsonl"):
-        try:
-            tags |= {json.loads(l).get("tag") for l in p.read_text().splitlines() if l.strip()}
-        except (OSError, ValueError):  # a half-synced Drive file: the next check reads it whole
-            pass
-    return tags
+    """Finished fine-tunes across every account (results.jsonl, results.local.jsonl, results.s<i>.jsonl);
+    smoke rows and pre-fix detection rows do not count, so those runs are trained (again)."""
+    return set(load_results(ROOT / "results"))
 
 
 # ---------- running several Colab accounts at once ----------
@@ -151,7 +148,11 @@ def main():
     sm = a.smoke
     if sm:
         shard, OWNER = None, "smoke"
-    os.environ["SVF_RESULTS"] = f"results/results.s{shard[0]}.jsonl" if shard else "results/results.jsonl"
+    # smoke rows go to their own files: a smoke session killed mid-way (Colab disconnect, SIGKILL) used to leave
+    # its rows in results.jsonl, because the old snapshot/restore only ran at a clean exit
+    os.environ["SVF_RESULTS"] = ("results/smoke.jsonl" if sm else
+                                 f"results/results.s{shard[0]}.jsonl" if shard else "results/results.jsonl")
+    os.environ["SVF_EXPORT"] = "results/smoke_export.jsonl" if sm else "results/export.jsonl"
     global STRICT
     STRICT = sm
     pre = ["--max-steps", "3", "--bs", "32"] if sm else []
@@ -165,13 +166,11 @@ def main():
     else:
         print("Hugging Face backup: OFF -- this Colab account has no HF_TOKEN secret (or Notebook access is off). "
               "Checkpoints still save to Drive.", flush=True)
-    snap = {f: (ROOT / f).read_text() if (ROOT / f).exists() else None
-            for f in ("results/results.jsonl", "results/export.jsonl")}
-
-    def restore():  # smoke rows must never reach the real results, even if a stage crashes
-        for f, keep in snap.items():
-            (ROOT / f).write_text(keep) if keep is not None else (ROOT / f).unlink(missing_ok=True)
+    def restore():
+        for f in ("results/smoke.jsonl", "results/smoke_export.jsonl"):
+            (ROOT / f).unlink(missing_ok=True)
     if sm:
+        restore()  # leftovers of an earlier killed smoke run
         atexit.register(restore)
 
     # ---------- the whole grid as one job list (execution order) ----------
@@ -274,7 +273,7 @@ def main():
 
     # ---------- 3) deployment benchmark ----------
     if "export" in stages and (shard is None or shard[0] == 1):  # 3 quick runs: account 1 does them
-        ex = ROOT / "results/export.jsonl"
+        ex = ROOT / os.environ["SVF_EXPORT"]
         have = {json.loads(l)["backbone"] for l in ex.read_text().splitlines() if l.strip()} if ex.exists() else set()
         for bb, ck, src in specs[:3]:
             if bb not in have or sm:

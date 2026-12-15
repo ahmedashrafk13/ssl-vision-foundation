@@ -6,6 +6,30 @@ import torch.nn.functional as F
 from torchvision.ops import box_iou, batched_nms, sigmoid_focal_loss
 
 
+class SimpleFeaturePyramid(nn.Module):
+    """ViTDet-style: turn one stride-p ViT map into stride 8/16/32 maps (c3/c4/c5), so a single-scale ViT can use
+    the same FPN + RetinaNet head as the CNNs. Down-sampling is a learned strided conv, up-sampling a deconv."""
+
+    def __init__(self, dim, patch, strides=(8, 16, 32)):
+        super().__init__()
+        ops = []
+        for s in strides:
+            if s > patch:
+                f = s // patch
+                ops.append(nn.Sequential(nn.Conv2d(dim, dim, f, f), nn.GroupNorm(32 if dim % 32 == 0 else 1, dim),
+                                         nn.GELU()))
+            elif s < patch:
+                f = patch // s
+                ops.append(nn.Sequential(nn.ConvTranspose2d(dim, dim, f, f), nn.GroupNorm(32 if dim % 32 == 0 else 1, dim),
+                                         nn.GELU()))
+            else:
+                ops.append(nn.Identity())
+        self.ops = nn.ModuleList(ops)
+
+    def forward(self, f):
+        return {f"c{i + 3}": op(f) for i, op in enumerate(self.ops)}
+
+
 class FPN(nn.Module):
     def __init__(self, in_channels, out=256):
         super().__init__()
@@ -55,12 +79,15 @@ def decode(anchors, d):
 
 
 class RetinaNet(nn.Module):
-    """Backbone must expose forward_features -> {c3,c4,c5} (CNN) and .channels."""
+    """Backbone exposes forward_features -> {c3,c4,c5} (CNN) or a single {c5} map (ViT, see SimpleFeaturePyramid)."""
 
     def __init__(self, backbone, num_classes, fpn_dim=256, num_anchors=9):
         super().__init__()
         self.backbone, self.num_classes = backbone, num_classes
-        self.fpn = FPN(backbone.channels[1:], fpn_dim)
+        # single-scale ViT: build c3/c4/c5 here (a head module, so it trains at the head learning rate)
+        self.pyramid = (SimpleFeaturePyramid(backbone.out_dim, backbone.patch) if len(backbone.channels) == 1
+                        else None)
+        self.fpn = FPN([backbone.out_dim] * 3 if self.pyramid else backbone.channels[1:], fpn_dim)
         self.strides = None
 
         def tower(out):
@@ -76,6 +103,8 @@ class RetinaNet(nn.Module):
 
     def forward(self, x):
         f = self.backbone.forward_features(x)
+        if self.pyramid is not None:
+            f = self.pyramid(f["c5"])
         p = self.fpn([f["c3"], f["c4"], f["c5"]])
         b = x.shape[0]
         cls = torch.cat([self.cls_head(t).permute(0, 2, 3, 1).reshape(b, -1, self.num_classes) for t in p], 1)

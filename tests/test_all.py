@@ -107,6 +107,19 @@ def test_retinanet_loss_and_predict():
     assert set(m.predict(x)[0]) == {"boxes", "scores", "labels"}
 
 
+def test_retinanet_on_single_scale_vit():
+    # the ViT goes through a simple feature pyramid into the same FPN + head as the CNNs: same anchor grid,
+    # and the pyramid trains (it is a head module, not part of the backbone's parameter group)
+    v, r = RetinaNet(tiny_vit(64), num_classes=3, fpn_dim=32), RetinaNet(resnet18(), num_classes=3, fpn_dim=32)
+    x = torch.randn(2, 3, 64, 64)
+    cls, box, anchors = v(x)
+    assert anchors.shape == r(x)[2].shape
+    t = [{"boxes": torch.tensor([[8, 8, 40, 40.]]), "labels": torch.tensor([2])}] * 2
+    sum(v.loss(cls, box, anchors, t).values()).backward()
+    assert all(p.grad is not None for p in v.pyramid.parameters())
+    assert not any(n.startswith("backbone.") for n, _ in v.pyramid.named_parameters())
+
+
 def test_hungarian_matching_finds_identity():
     boxes = torch.tensor([[[0.2, 0.2, 0.1, 0.1], [0.7, 0.7, 0.2, 0.2], [0.5, 0.5, 0.3, 0.3]]])
     logits = torch.zeros(1, 3, 4)

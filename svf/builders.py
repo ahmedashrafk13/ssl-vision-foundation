@@ -68,5 +68,7 @@ def build_seg(backbone, num_classes):
 
 
 def build_det(backbone, num_classes, kind=None):
-    kind = kind or ("detr" if len(backbone.channels) == 1 else "retinanet")
+    # RetinaNet for every backbone by default (the ViT through a simple feature pyramid), so detection numbers
+    # compare backbones under one head; DETR only when asked for explicitly
+    kind = kind or "retinanet"
     return DETR(backbone, num_classes) if kind == "detr" else RetinaNet(backbone, num_classes)

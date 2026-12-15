@@ -29,7 +29,10 @@ def _load(kind):
     name = st["args"]["backbone"] if st else "resnet18"
     bb = build_backbone(name, IMG)
     if kind == "det":
-        m = build_det(bb, len(NEU_CLASSES), st["args"].get("det_head") if st else None)
+        head = st["args"].get("det_head") if st else None
+        if st and head is None and any(k.startswith("transformer.") for k in st["model"]):
+            head = "detr"  # older ViT checkpoints: DETR was the implicit ViT default then
+        m = build_det(bb, len(NEU_CLASSES), head)
     else:
         m = build_seg(bb, 2)
     if st:

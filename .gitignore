@@ -9,3 +9,8 @@ __pycache__/
 /logs/
 /exports/
 .pytest_cache/
+
+# Colab smoke-test marker and smoke-only results (never published)
+results/.smoke_ok
+results/smoke*.jsonl
+results/claims/

@@ -2,6 +2,7 @@
 
   python scripts/export_bench.py --backbone resnet18 --ckpt simclr_resnet18_96/backbone.pt
 """
+import os
 import argparse
 import numpy as np
 from common import load_backbone, log_result
@@ -35,7 +36,7 @@ def main():
     except Exception as e:
         print(f"WARNING: TensorRT build failed: {e}", flush=True)
     for r in rows:
-        log_result("results/export.jsonl", {"backbone": a.backbone, **r})
+        log_result(os.environ.get("SVF_EXPORT", "results/export.jsonl"), {"backbone": a.backbone, **r})
 
 
 if __name__ == "__main__":

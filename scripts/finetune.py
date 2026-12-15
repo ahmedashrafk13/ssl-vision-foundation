@@ -19,6 +19,7 @@ from svf.heads.segmentation import dice_loss
 from svf.heads.detr import DETR, detr_loss, detr_predict
 from svf.metrics import top1, SegMeter, mean_ap
 from svf.hub import save_checkpoint
+from svf.results import DET_REV
 from torchvision.ops import box_convert
 
 MVTEC = ["bottle", "cable", "capsule", "carpet", "grid", "hazelnut", "leather", "metal_nut", "pill", "screw",
@@ -102,9 +103,13 @@ def main():
         freeze(bb)
     model.to(dev)
     params = [p for p in model.parameters() if p.requires_grad]
+    # new heads learn 10x faster than the pre-trained backbone, except DETR: its Transformer collapses to
+    # "no object" for every query at 1e-3 (0 mAP after 100 epochs); 1e-4 is the rate DETR itself uses
+    head_mult = 1 if isinstance(model, DETR) else 10
     opt = torch.optim.AdamW([{"params": [p for p in bb.parameters() if p.requires_grad], "lr": a.lr},
                              {"params": [p for n_, p in model.named_parameters()
-                                         if p.requires_grad and not n_.startswith("backbone.")], "lr": a.lr * 10}],
+                                         if p.requires_grad and not n_.startswith("backbone.")],
+                              "lr": a.lr * head_mult}],
                             weight_decay=0.05)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, a.epochs)
     dl = DataLoader(tr, a.bs, shuffle=True, num_workers=a.workers, collate_fn=collate, drop_last=len(tr) > a.bs)
@@ -167,7 +172,8 @@ def main():
     best_ck = torch.load(f"checkpoints/finetune/{tag}.pt", map_location="cpu", weights_only=False)
     save_checkpoint(best_ck, f"checkpoints/finetune/{tag}.pt")  # push the best checkpoint once at the end
     log_result(os.environ.get("SVF_RESULTS", "results/results.jsonl"), {"tag": tag, **{k: v for k, v in vars(a).items() if k != "data"},
-                                         "source": src, **{k: v for k, v in best.items() if not isinstance(v, (list, dict))}})
+                                         "source": src, **({"det_rev": DET_REV} if a.task == "det" else {}),
+                                         **{k: v for k, v in best.items() if not isinstance(v, (list, dict))}})
     resume.unlink(missing_ok=True)
 
 
@@ -187,7 +193,7 @@ def evaluate(model, vdl, a, dev, n, is_detr):
     preds, tgts = [], []
     for x, t in vdl:
         x = x.to(dev)
-        p = detr_predict(*model(x), a.img, 0.05) if is_detr else model.predict(x)
+        p = detr_predict(*model(x), a.img, 0.0) if is_detr else model.predict(x)  # mAP ranks all queries
         preds += [{k: v.cpu() for k, v in d.items()} for d in p]
         tgts += t
     return mean_ap(preds, tgts, n)
