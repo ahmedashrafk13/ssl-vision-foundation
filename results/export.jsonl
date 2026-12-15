@@ -1,0 +1,12 @@
+{"backbone": "resnet18", "file": "pytorch_fp32", "provider": "cuda", "latency_ms": 4.414345400000457, "throughput_img_s": 1812.2732308167758, "size_mb": 42.635009765625}
+{"backbone": "resnet18", "file": "resnet18.onnx", "provider": "CUDAExecutionProvider", "latency_ms": 3.1414711200022793, "throughput_img_s": 2546.5776046969345, "size_mb": 42.626808166503906}
+{"backbone": "resnet18", "file": "resnet18_fp16.onnx", "provider": "CUDAExecutionProvider", "latency_ms": 1.4956108600017615, "throughput_img_s": 5348.984962566116, "size_mb": 21.32217311859131}
+{"backbone": "resnet18", "file": "resnet18_int8.onnx", "provider": "CUDAExecutionProvider", "latency_ms": 5.621718620000138, "throughput_img_s": 1423.0523689924212, "size_mb": 10.772252082824707}
+{"backbone": "vit_tiny", "file": "pytorch_fp32", "provider": "cuda", "latency_ms": 31.636761220001976, "throughput_img_s": 252.87038532067223, "size_mb": 20.40234375}
+{"backbone": "vit_tiny", "file": "vit_tiny.onnx", "provider": "CUDAExecutionProvider", "latency_ms": 37.79133779999938, "throughput_img_s": 211.68872195892814, "size_mb": 21.047584533691406}
+{"backbone": "vit_tiny", "file": "vit_tiny_fp16.onnx", "provider": "CUDAExecutionProvider", "latency_ms": 17.826287759999104, "throughput_img_s": 448.77543253573066, "size_mb": 10.745818138122559}
+{"backbone": "vit_tiny", "file": "vit_tiny_int8.onnx", "provider": "CUDAExecutionProvider", "latency_ms": 91.87070710000171, "throughput_img_s": 87.0788987320187, "size_mb": 6.370673179626465}
+{"backbone": "sup_resnet18", "file": "pytorch_fp32", "provider": "cuda", "latency_ms": 4.372105879997434, "throughput_img_s": 1829.7818533170323, "size_mb": 42.635009765625}
+{"backbone": "sup_resnet18", "file": "sup_resnet18.onnx", "provider": "CUDAExecutionProvider", "latency_ms": 3.126721799999359, "throughput_img_s": 2558.590278163423, "size_mb": 42.62627029418945}
+{"backbone": "sup_resnet18", "file": "sup_resnet18_fp16.onnx", "provider": "CUDAExecutionProvider", "latency_ms": 1.5115295000032347, "throughput_img_s": 5292.652243957448, "size_mb": 21.321419715881348}
+{"backbone": "sup_resnet18", "file": "sup_resnet18_int8.onnx", "provider": "CUDAExecutionProvider", "latency_ms": 5.1102101199967365, "throughput_img_s": 1565.4933578357654, "size_mb": 10.770352363586426}
